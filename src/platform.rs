@@ -188,9 +188,9 @@ async fn platform_power(_operation: PowerOperation) -> Result<()> {
 /// `org.freedesktop.Notifications` service (`/run/user/<uid>/bus`). A system
 /// service, root process, or an environment pointing at another user's bus is
 /// rejected; there is deliberately no logind session enumeration or UID
-/// selection. Without the current UID's bus the function returns an explicit
-/// "no active interactive user session" error rather than falling back to a
-/// log line.
+/// selection. If no session bus is available for the current UID, the
+/// function returns [`PlatformError::NoUserSession`] instead of falling back
+/// to a log message.
 ///
 /// Windows uses notify-rust WinRT Toast after rejecting Session 0 and
 /// requiring `WTSActive` with a real user name. The own AUMID's registration
@@ -1096,11 +1096,10 @@ mod tests {
     #[cfg(target_os = "linux")]
     fn session_selection_without_a_session_is_explicit_error() {
         let error = linux::select_current_uid_bus(None, 1000, |_| false).unwrap_err();
-        assert!(
-            error
-                .to_string()
-                .contains("no active interactive user session")
-        );
+        assert!(matches!(
+            error.downcast_ref::<PlatformError>(),
+            Some(PlatformError::NoUserSession)
+        ));
         assert!(linux::select_current_uid_bus(None, 0, |_| true).is_err());
     }
 
