@@ -1,0 +1,125 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-[0-9A-Za-z]*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check tag against Cargo version
+        shell: bash
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+            echo 'Expected a version tag such as v0.1.0 or v0.1.0-rc.1.' >&2
+            exit 1
+          fi
+
+          cargo metadata --no-deps --locked --format-version 1 | jq -e --arg version "${tag#v}" '
+            [.packages[] | select(.name == "cloverlink") | .version] == [$version]
+          ' > /dev/null || {
+            echo "The cloverlink package version must match $tag." >&2
+            exit 1
+          }
+
+  build:
+    name: Build ${{ matrix.target }}
+    needs: validate
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            binary: cloverlink
+            archive: cloverlink-linux-x86_64.tar.gz
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+            binary: cloverlink.exe
+            archive: cloverlink-windows-x86_64.zip
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build release binary
+        run: cargo build --release --locked --bin cloverlink --target ${{ matrix.target }} --target-dir target
+      - name: Package binary and license
+        shell: pwsh
+        run: |
+          $binary = 'target/${{ matrix.target }}/release/${{ matrix.binary }}'
+          $package = 'target/release-package'
+          $archive = 'target/${{ matrix.archive }}'
+          New-Item -ItemType Directory -Path $package -Force | Out-Null
+          Copy-Item -LiteralPath @($binary, 'LICENSE') -Destination $package
+
+          if ($env:RUNNER_OS -eq 'Windows') {
+            Compress-Archive -Path "$package/*" -DestinationPath $archive -Force
+          } else {
+            chmod +x (Join-Path $package cloverlink)
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            tar -czf $archive -C $package cloverlink LICENSE
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Transfer archive to the release job
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.archive }}
+          path: target/${{ matrix.archive }}
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download both build archives
+        uses: actions/download-artifact@v8
+        with:
+          pattern: cloverlink-*
+          path: release-assets
+          merge-multiple: true
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          assets=(
+            release-assets/cloverlink-linux-x86_64.tar.gz
+            release-assets/cloverlink-windows-x86_64.zip
+          )
+          for asset in "${assets[@]}"; do
+            if [[ ! -f "$asset" || ! -s "$asset" ]]; then
+              echo "Missing or empty build archive: $asset" >&2
+              exit 1
+            fi
+          done
+
+          flags=(--repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes)
+          if [[ "$tag" == *-* ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$tag" "${assets[@]}" "${flags[@]}"

@@ -1,0 +1,83 @@
+# CloverLink configuration
+# CloverLink 配置文件
+
+# This file is UTF-8 encoded.
+# 本文件使用 UTF-8 编码。
+
+[device]
+# Device name displayed in Home Assistant. Defaults to the computer's hostname.
+# Home Assistant 中显示的设备名称；默认使用计算机主机名。
+# name = "My computer"
+
+# Stable device ID. If omitted, CloverLink generates an ID once and stores it beside the executable.
+# 固定设备 ID；省略时，CloverLink 会生成 ID 并保存在可执行文件旁。
+# id = "stable-custom-id"
+
+[mqtt]
+# MQTT broker hostname or IP address.
+# MQTT Broker 的主机名或 IP 地址。
+host = "localhost"
+
+# MQTT broker port. Common ports are 1883 without TLS and 8883 with TLS.
+# MQTT Broker 的端口；未启用 TLS 时通常使用 1883，启用 TLS 时通常使用 8883。
+port = 1883
+
+# MQTT account username. Omit for anonymous access.
+# MQTT 账户用户名；使用匿名连接时省略。
+# username = "cloverlink"
+
+# MQTT account password. Set username as well when specifying a password.
+# MQTT 账户密码；设置密码时须同时设置 username。
+# password = "replace-with-your-MQTT-password"
+
+# Enable TLS for the MQTT connection. Set port to the broker's TLS port.
+# 是否为 MQTT 连接启用 TLS；启用时将 port 设置为 Broker 的 TLS 端口。
+tls = false
+
+# Trusted CA certificate in PEM format for TLS. Relative paths are resolved from the configuration file's directory.
+# TLS 使用的 PEM 格式可信 CA 证书；相对路径以配置文件所在目录为基准。
+# ca_file = "./ca.pem"
+
+# MQTT keep-alive interval in seconds. Valid range: 5–300.
+# MQTT 保活间隔（秒），取值范围为 5–300。
+keep_alive_secs = 20
+
+# Base topic prefix for CloverLink device messages.
+# CloverLink 设备消息使用的主题前缀。
+prefix = "cloverlink"
+
+[discovery]
+# Enable Home Assistant MQTT Discovery.
+# 是否启用 Home Assistant MQTT 自动发现。
+enabled = true
+
+# Topic prefix for Home Assistant MQTT Discovery.
+# Home Assistant MQTT 自动发现使用的主题前缀。
+prefix = "homeassistant"
+
+# Topic on which Home Assistant announces that it is online. CloverLink uses this event to republish discovery.
+# Home Assistant 发布上线状态的主题；CloverLink 收到上线消息后会重新发布自动发现配置。
+birth_topic = "homeassistant/status"
+
+[shutdown]
+# Allow shutdown commands from Home Assistant.
+# 是否允许 Home Assistant 发起关机操作。
+enabled = false
+
+# Allow restart commands from Home Assistant, independently of shutdown.
+# 是否允许 Home Assistant 发起重启操作；此项独立于关机设置。
+restart_enabled = false
+
+# Simulate shutdown and restart by sending a desktop notification instead of performing a system power operation.
+# 是否模拟关机和重启；模拟模式只发送桌面通知，不执行系统电源操作。
+mock = true
+
+[notifications]
+# Enable desktop notifications in the current user's session.
+# 是否在当前用户的桌面会话中启用通知。
+enabled = true
+
+[logging]
+# Log level: off, error, warn, info, debug, or trace. RUST_LOG takes precedence when set.
+# 日志级别：off、error、warn、info、debug 或 trace；设置 RUST_LOG 时优先使用其值。
+level = "info"

@@ -1,0 +1,14 @@
+/target/
+secrets.local
+.env
+__pycache__/
+*.pyc
+/dist/
+/.tmp/
+/identity
+/requests.json
+/agent.lock
+/notifier.lock
+/agent.sock
+/notifier.sock
+/cloverlink-startup-*
